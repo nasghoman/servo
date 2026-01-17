@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>SERVO Live Monitor (BLE)</title>
+  <style>
+    :root{
+      --bg:#0b1220;
+      --muted:#8ea3c2;
+      --text:#eaf1ff;
+      --good:#22c55e;
+      --bad:#ef4444;
+      --border: rgba(255,255,255,0.08);
+      --shadow: 0 12px 30px rgba(0,0,0,.35);
+      --cardGrad: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.02));
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background:
+        radial-gradient(900px 500px at 20% 0%, rgba(34,197,94,.12), transparent 55%),
+        radial-gradient(900px 500px at 100% 0%, rgba(239,68,68,.10), transparent 55%),
+        var(--bg);
+      color:var(--text);
+    }
+    header{
+      padding:18px 16px 10px;
+      max-width:1100px;
+      margin:0 auto;
+    }
+    .title{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      flex-wrap:wrap;
+    }
+    .brand{
+      display:flex;
+      align-items:center;
+      gap:10px;
+    }
+    .dot{
+      width:12px;height:12px;border-radius:50%;
+      background:var(--bad);
+      box-shadow:0 0 18px rgba(239,68,68,.65);
+      transition:all .25s;
+    }
+    .h1{font-size:18px; margin:0; font-weight:900; letter-spacing:.3px;}
+    .sub{margin:2px 0 0; color:var(--muted); font-size:12px;}
+    .pill{
+      padding:8px 12px;
+      border:1px solid var(--border);
+      background:rgba(255,255,255,0.03);
+      border-radius:999px;
+      color:var(--muted);
+      font-size:12px;
+      display:flex;
+      align-items:center;
+      gap:8px;
+    }
+    .grid{
+      max-width:1100px;
+      margin:0 auto;
+      padding:10px 16px 22px;
+      display:grid;
+      grid-template-columns: 1.2fr .8fr;
+      gap:14px;
+    }
+    @media (max-width:900px){ .grid{grid-template-columns:1fr} }
+    .card{
+      background: var(--cardGrad);
+      border: 1px solid var(--border);
+      border-radius:16px;
+      box-shadow: var(--shadow);
+      overflow:hidden;
+    }
+    .card-h{
+      padding:14px 14px 10px;
+      border-bottom:1px solid var(--border);
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+    }
+    .card-h h2{ margin:0; font-size:14px; letter-spacing:.4px; color:#dbe7ff; }
+    .badge{
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+      padding:6px 10px;
+      border-radius:999px;
+      border:1px solid var(--border);
+      font-size:12px;
+      color:var(--muted);
+      background:rgba(255,255,255,0.03);
+      user-select:none;
+    }
+    .badge strong{color:var(--text); font-weight:900}
+    .body{ padding:14px; }
+
+    .btnRow{display:flex; gap:10px; flex-wrap:wrap}
+    button{
+      padding:10px 14px;
+      font-size:14px;
+      border-radius:12px;
+      border:1px solid var(--border);
+      background:rgba(255,255,255,0.03);
+      color:var(--text);
+      cursor:pointer;
+      transition:transform .05s;
+    }
+    button:hover{transform:translateY(-1px)}
+    button:disabled{opacity:.55; cursor:not-allowed; transform:none}
+    .hint{color:var(--muted); font-size:12px; margin-top:10px; line-height:1.35}
+
+    .impactBox{ display:flex; gap:14px; align-items:stretch; flex-wrap:wrap; }
+    .impactMain{
+      flex: 1 1 340px;
+      padding:16px;
+      border-radius:14px;
+      border:1px solid var(--border);
+      background: rgba(239,68,68,.10);
+      transition: all .25s;
+    }
+    .impactMain.good{
+      background: rgba(34,197,94,.08);
+      border-color: rgba(34,197,94,.22);
+    }
+    .impactLabel{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px; }
+    .impactLabel .state{ font-size:12px; color:var(--muted); }
+    .impactValue{ font-size:34px; font-weight:900; letter-spacing:.2px; line-height:1.1; margin:0; }
+    .impactUnit{ font-size:14px; color:var(--muted); font-weight:700; }
+
+    .metrics{
+      flex: 1 1 260px;
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:10px;
+      min-width:260px;
+    }
+    .m{
+      border:1px solid var(--border);
+      border-radius:14px;
+      padding:12px;
+      background: rgba(255,255,255,0.02);
+    }
+    .m .k{ font-size:11px; color:var(--muted); margin-bottom:6px; }
+    .m .v{ font-size:18px; font-weight:900; }
+    .m .s{ font-size:11px; color:var(--muted); margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+    .hist{ display:flex; flex-direction:column; gap:10px; }
+    .row{
+      border:1px solid var(--border);
+      border-radius:14px;
+      padding:12px;
+      background: rgba(255,255,255,0.02);
+    }
+    .rowTop{ display:flex; justify-content:space-between; gap:10px; align-items:center; }
+    .time{ font-size:12px; color:var(--muted); }
+    .peak{ font-weight:900; font-size:14px; }
+    .rowMid{
+      margin-top:8px;
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      color:var(--muted);
+      font-size:12px;
+    }
+    .chip{
+      padding:4px 8px;
+      border-radius:999px;
+      border:1px solid var(--border);
+      background:rgba(255,255,255,0.02);
+    }
+    footer{
+      max-width:1100px;
+      margin:0 auto;
+      padding:0 16px 20px;
+      color:var(--muted);
+      font-size:12px;
+      display:flex;
+      justify-content:space-between;
+      gap:10px;
+      flex-wrap:wrap;
+      opacity:.9;
+    }
+    code{font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px;}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title">
+      <div class="brand">
+        <div class="dot" id="dot"></div>
+        <div>
+          <h1 class="h1">SERVO Live Monitor (BLE)</h1>
+          <div class="sub">ESP32 → Web Bluetooth → Vercel (HTML)</div>
+        </div>
+      </div>
+      <div class="pill">
+        <span id="conn">Disconnected</span> •
+        <span id="last">—</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="grid">
+    <!-- LEFT -->
+    <section class="card">
+      <div class="card-h">
+        <h2>Connection</h2>
+        <div class="badge" id="badge">Status: <strong>OFFLINE</strong></div>
+      </div>
+      <div class="body">
+        <div class="btnRow">
+          <button id="btnConnect">Connect BLE</button>
+          <button id="btnDisconnect" disabled>Disconnect</button>
+          <button id="btnClear">Clear History</button>
+        </div>
+        <div class="hint" id="supportHint"></div>
+        <div class="hint">
+          Service UUID: <code>12345678-1234-1234-1234-1234567890ab</code><br>
+          Char UUID: <code>12345678-1234-1234-1234-1234567890ac</code>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT -->
+    <section class="card">
+      <div class="card-h">
+        <h2>Live Status</h2>
+        <div class="badge" id="hitBadge">Impact: <strong id="hitText">—</strong></div>
+      </div>
+      <div class="body">
+        <div class="impactBox">
+          <div class="impactMain" id="impactMain">
+            <div class="impactLabel">
+              <div class="state" id="state">Waiting for data…</div>
+              <div class="impactUnit">Acceleration magnitude</div>
+            </div>
+            <p class="impactValue"><span id="acc">0.0</span> <span class="impactUnit">m/s²</span></p>
+            <div class="hint">Last packet: <strong id="pkt">—</strong></div>
+          </div>
+
+          <div class="metrics">
+            <div class="m">
+              <div class="k">Temperature</div>
+              <div class="v" id="temp">—</div>
+              <div class="s">°C</div>
+            </div>
+            <div class="m">
+              <div class="k">Humidity</div>
+              <div class="v" id="hum">—</div>
+              <div class="s">%</div>
+            </div>
+            <div class="m">
+              <div class="k">Pressure</div>
+              <div class="v" id="pres">—</div>
+              <div class="s">hPa</div>
+            </div>
+            <div class="m">
+              <div class="k">GPS</div>
+              <div class="v" id="sats">—</div>
+              <div class="s" id="gps">No fix</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- HISTORY -->
+    <section class="card" style="grid-column: 1 / -1;">
+      <div class="card-h">
+        <h2>Event History</h2>
+        <div class="badge">Recent <strong id="histCount">0</strong></div>
+      </div>
+      <div class="body">
+        <div id="history" class="hist"></div>
+      </div>
+    </section>
+  </div>
+
+  <footer>
+    <div>Works on Chrome/Edge. iOS Safari doesn’t support Web Bluetooth.</div>
+    <div>Tip: For best demo, use laptop + ESP32 near you.</div>
+  </footer>
+
+<script>
+  // ==== BLE UUIDs (match ESP32 firmware) ====
+  const SERVICE_UUID = "12345678-1234-1234-1234-1234567890ab";
+  const CHAR_UUID    = "12345678-1234-1234-1234-1234567890ac";
+
+  // ==== State ====
+  let device = null;
+  let server = null;
+  let characteristic = null;
+
+  const history = [];
+  const MAX_HISTORY = 30;
+
+  // ==== UI helpers ====
+  const $ = (id) => document.getElementById(id);
+
+  function setConnectionUI(isConnected) {
+    $("conn").textContent = isConnected ? "Connected" : "Disconnected";
+    $("btnDisconnect").disabled = !isConnected;
+    $("btnConnect").disabled = isConnected;
+
+    const dot = $("dot");
+    const badge = $("badge");
+    if (isConnected) {
+      dot.style.background = "var(--good)";
+      dot.style.boxShadow = "0 0 18px rgba(34,197,94,.75)";
+      badge.innerHTML = 'Status: <strong>ONLINE</strong>';
+    } else {
+      dot.style.background = "var(--bad)";
+      dot.style.boxShadow = "0 0 18px rgba(239,68,68,.65)";
+      badge.innerHTML = 'Status: <strong>OFFLINE</strong>';
+    }
+  }
+
+  function fmt(n, d=1) {
+    if (typeof n !== "number" || Number.isNaN(n)) return "—";
+    return n.toFixed(d);
+  }
+
+  function updateLastSeen(ts) {
+    const age = Math.max(0, Date.now() - ts);
+    $("last").textContent = `Last update: ${age} ms ago`;
+  }
+
+  function renderHistory() {
+    $("histCount").textContent = history.length.toString();
+    $("history").innerHTML = history.map(e => {
+      const gpsLine = e.gpsValid
+        ? `${e.lat.toFixed(6)}, ${e.lon.toFixed(6)} • ${e.sats} sats`
+        : "No GPS fix";
+      return `
+        <div class="row">
+          <div class="rowTop">
+            <div class="time">${e.time}</div>
+            <div class="peak">${fmt(e.a,1)} m/s²</div>
+          </div>
+          <div class="rowMid">
+            <span class="chip">T: ${fmt(e.t,1)}°C</span>
+            <span class="chip">H: ${fmt(e.h,1)}%</span>
+            <span class="chip">P: ${fmt(e.p,1)} hPa</span>
+            <span class="chip">Hit: ${e.hit ? "YES" : "NO"}</span>
+          </div>
+          <div class="hint">${gpsLine}</div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function addToHistory(pkt) {
+    const now = new Date();
+    const time = now.toLocaleTimeString();
+    const gpsValid = !!pkt.gps_valid;
+
+    history.unshift({
+      time,
+      a: pkt.a,
+      t: pkt.t,
+      h: pkt.h,
+      p: pkt.p,
+      hit: !!pkt.hit,
+      gpsValid,
+      lat: pkt.lat || 0,
+      lon: pkt.lon || 0,
+      sats: pkt.sats || 0
+    });
+
+    if (history.length > MAX_HISTORY) history.pop();
+    renderHistory();
+  }
+
+  function updateLiveUI(pkt) {
+    $("acc").textContent = fmt(pkt.a, 1);
+    $("temp").textContent = (typeof pkt.t === "number") ? fmt(pkt.t,1) : "—";
+    $("hum").textContent  = (typeof pkt.h === "number") ? fmt(pkt.h,1) : "—";
+    $("pres").textContent = (typeof pkt.p === "number") ? fmt(pkt.p,1) : "—";
+
+    if (pkt.gps_valid) {
+      $("sats").textContent = (pkt.sats ?? 0).toString();
+      $("gps").textContent = `${(pkt.lat ?? 0).toFixed(6)}, ${(pkt.lon ?? 0).toFixed(6)}`;
+    } else {
+      $("sats").textContent = "0";
+      $("gps").textContent = "No fix";
+    }
+
+    const hit = !!pkt.hit;
+    $("hitText").textContent = hit ? "YES" : "NO";
+    $("hitBadge").innerHTML = `Impact: <strong>${hit ? "YES" : "NO"}</strong>`;
+
+    const box = $("impactMain");
+    const state = $("state");
+    if (hit) {
+      box.classList.remove("good");
+      state.textContent = "Impact detected";
+    } else {
+      box.classList.add("good");
+      state.textContent = "Monitoring…";
+    }
+  }
+
+  // ==== BLE connect logic ====
+  async function connectBLE() {
+    if (!navigator.bluetooth) throw new Error("Web Bluetooth not supported in this browser.");
+
+    device = await navigator.bluetooth.requestDevice({
+      filters: [{ namePrefix: "SERVO" }],
+      optionalServices: [SERVICE_UUID]
+    });
+
+    device.addEventListener("gattserverdisconnected", () => {
+      setConnectionUI(false);
+      server = null;
+      characteristic = null;
+    });
+
+    server = await device.gatt.connect();
+    const service = await server.getPrimaryService(SERVICE_UUID);
+    characteristic = await service.getCharacteristic(CHAR_UUID);
+
+    await characteristic.startNotifications();
+
+    characteristic.addEventListener("characteristicvaluechanged", (event) => {
+      const value = event.target.value;
+      const text = new TextDecoder().decode(value);
+
+      $("pkt").textContent = text;
+
+      let pkt = null;
+      try {
+        pkt = JSON.parse(text);
+      } catch {
+        // ignore non-JSON packets
+        return;
+      }
+
+      updateLiveUI(pkt);
+      addToHistory(pkt);
+      updateLastSeen(Date.now());
+    });
+
+    setConnectionUI(true);
+  }
+
+  async function disconnectBLE() {
+    try {
+      if (device?.gatt?.connected) device.gatt.disconnect();
+    } finally {
+      setConnectionUI(false);
+    }
+  }
+
+  // ==== Buttons ====
+  $("btnConnect").addEventListener("click", async () => {
+    try {
+      $("supportHint").textContent = "";
+      await connectBLE();
+    } catch (e) {
+      $("supportHint").textContent =
+        "Error: " + (e?.message || String(e)) +
+        " | Use Chrome/Edge over HTTPS and ensure Bluetooth is enabled.";
+      setConnectionUI(false);
+    }
+  });
+
+  $("btnDisconnect").addEventListener("click", disconnectBLE);
+
+  $("btnClear").addEventListener("click", () => {
+    history.length = 0;
+    renderHistory();
+  });
+
+  // ==== Support hint on load ====
+  (function init(){
+    const supported = !!navigator.bluetooth && window.isSecureContext;
+    if (!supported) {
+      $("supportHint").textContent =
+        "Web Bluetooth requires Chrome/Edge and HTTPS (Vercel is HTTPS). iOS Safari is not supported.";
+    } else {
+      $("supportHint").textContent =
+        "Click Connect BLE, choose your SERVO device, and you will see live readings.";
+    }
+    setConnectionUI(false);
+    renderHistory();
+  })();
+</script>
+</body>
+</html>
